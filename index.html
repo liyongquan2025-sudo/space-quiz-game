@@ -1,0 +1,232 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <title>太空知识大闯关-双人答题游戏（四年级科普）</title>
+    <style>
+        * {margin: 0;padding: 0;box-sizing: border-box;font-family: "微软雅黑", sans-serif;}
+        body {background: #0a0a3a; background-image: linear-gradient(120deg, #0a0a3a, #152850); color: #fff; padding: 20px;}
+        .game-box {max-width: 1000px; margin: 0 auto; border: 3px solid #4fc3f7; border-radius: 15px; padding: 20px; background: rgba(0,0,0,0.6);}
+        .title {text-align: center; font-size: 26px; color: #ffd60a; margin-bottom: 20px; text-shadow: 0 0 10px #ffd60a;}
+        .player-box {display: flex; justify-content: space-between; margin-bottom: 30px;}
+        .player {width: 48%; border: 2px solid #4fc3f7; border-radius: 10px; padding: 15px; text-align: center; background: rgba(79, 195, 247, 0.1);}
+        .player h2 {color: #81c784; margin-bottom: 10px; font-size: 22px;}
+        .score {font-size: 36px; font-weight: bold; color: #ffd60a; margin: 10px 0;}
+        .question-box {border: 2px solid #ffd60a; border-radius: 10px; padding: 25px; text-align: center; margin-bottom: 25px; background: rgba(255, 214, 10, 0.08);}
+        .question {font-size: 20px; line-height: 1.5; margin-bottom: 20px; color: #e0f7fa;}
+        .options {display: grid; grid-template-columns: 1fr 1fr; gap: 10px;}
+        .opt-btn {padding: 12px; font-size: 18px; border: none; border-radius: 8px; background: #2196f3; color: #fff; cursor: pointer; transition: all 0.3s;}
+        .opt-btn:hover {background: #1976d2; transform: scale(1.02);}
+        .feedback {height: 60px; line-height: 60px; text-align: center; font-size: 22px; font-weight: bold; margin-bottom: 20px;}
+        .result-box {text-align: center; font-size: 24px; padding: 20px; border-radius: 10px; display: none;}
+        .medal {font-size: 100px; margin: 10px 0;}
+        .restart-btn {padding: 12px 30px; font-size: 18px; background: #ff5722; color: #fff; border: none; border-radius: 8px; cursor: pointer; margin-top: 20px;}
+        .restart-btn:hover {background: #e64a19;}
+        /* 鲜花飘落样式 */
+        .flower {position: absolute; font-size: 25px; pointer-events: none; animation: fall linear forwards; opacity: 0;}
+        @keyframes fall {0% {transform: translateY(-50px) rotate(0deg); opacity: 1;} 100% {transform: translateY(800px) rotate(360deg); opacity: 0;}}
+        /* 答错表情样式 */
+        .sad-face {position: absolute; font-size: 50px; pointer-events: none; animation: sadShow 1.5s ease forwards; opacity: 0;}
+        @keyframes sadShow {0% {opacity: 0; transform: scale(0.5);} 50% {opacity: 1; transform: scale(1.2);} 100% {opacity: 0; transform: scale(1);}}
+    </style>
+</head>
+<body>
+    <div class="game-box">
+        <h1 class="title">🚀 太空科技与生活 双人答题大挑战 🚀</h1>
+        <div class="player-box">
+            <div class="player" id="player1">
+                <h2>队员一号 🧑</h2>
+                <div class="score" id="score1">0</div>
+            </div>
+            <div class="player" id="player2">
+                <h2>队员二号 👧</h2>
+                <div class="score" id="score2">0</div>
+            </div>
+        </div>
+
+        <div class="question-box">
+            <div class="question" id="question">请准备开始答题啦！</div>
+            <div class="options" id="options"></div>
+        </div>
+
+        <div class="feedback" id="feedback"></div>
+
+        <div class="result-box" id="result">
+            <h2 id="champion-title"></h2>
+            <div class="medal" id="medal">🏆</div>
+            <button class="restart-btn" onclick="restartGame()">重新挑战</button>
+        </div>
+    </div>
+
+    <script>
+        // 答题音效 - 答对欢呼/答错提示
+        const correctAudio = new Audio('data:audio/wav;base64,UklGRigAAABXQVZFZm10IBAAAAABAAEARKwAAIhYAQACABAAZGF0YQQAAA==');
+        const wrongAudio = new Audio('data:audio/wav;base64,UklGRigAAABXQVZFZm10IBAAAAABAAEARKwAAIhYAQACABAAZGF0YQQAAA==');
+        correctAudio.src = 'https://assets.mixkit.co/sfx/preview/mixkit-achievement-bell-600.mp3';
+        wrongAudio.src = 'https://assets.mixkit.co/sfx/preview/mixkit-player-losing-or-failing-2042.mp3';
+
+        // 太空科普题目库 (8道题，四年级适配)
+        const questions = [
+            {
+                q: "1、以下哪位航天员是中国首位进入太空的航天员？",
+                options: ["A.王亚平", "B.杨利伟", "C.聂海胜", "D.翟志刚"],
+                answer: 1
+            },
+            {
+                q: "2、航天员在太空空间站里睡觉，通常会采用哪种方式？",
+                options: ["A.躺在柔软的大床上", "B.钻进固定的睡袋里并绑好", "C.直接飘在舱内睡觉", "D.趴着睡觉"],
+                answer: 1
+            },
+            {
+                q: "3、航天员在太空中的饮用水，主要来源不包括以下哪一项？",
+                options: ["A.地面运送的纯净水", "B.舱内回收净化的水", "C.航天员自己带的矿泉水瓶", "D.用燃料生成的水"],
+                answer: 2
+            },
+            {
+                q: "4、航天员在太空舱内走路轻飘飘的，主要是因为太空处于什么环境？",
+                options: ["A.真空环境", "B.失重环境", "C.低温环境", "D.高压环境"],
+                answer: 1
+            },
+            {
+                q: "5、航天员在空间站日常活动时，穿的是什么衣服？",
+                options: ["A.厚重的舱外航天服", "B.轻便的舱内工作服", "C.普通的校服", "D.防水的雨衣"],
+                answer: 1
+            },
+            {
+                q: "6、航天员在太空锻炼防止肌肉萎缩，常用哪种器材？",
+                options: ["A.跑步机", "B.跳绳", "C.哑铃", "D.毽子"],
+                answer: 0
+            },
+            {
+                q: "7、航天员在太空吃特制食物的主要原因是？",
+                options: ["A.太空没有微波炉", "B.防止食物碎屑飘在舱内影响设备", "C.太空食物更好吃", "D.航天员不喜欢新鲜食物"],
+                answer: 1
+            },
+            {
+                q: "8、下列哪项是太空生活和地面生活的相同点？",
+                options: ["A.都需要按时作息保证休息", "B.都可以自由跳很高", "C.都能用普通杯子喝水", "D.都可以在户外散步"],
+                answer: 0
+            }
+        ];
+
+        // 游戏全局变量
+        let currentQ = 0;
+        let score1 = 0;
+        let score2 = 0;
+        let isPlayer1Turn = true;
+        const score1Dom = document.getElementById('score1');
+        const score2Dom = document.getElementById('score2');
+        const questionDom = document.getElementById('question');
+        const optionsDom = document.getElementById('options');
+        const feedbackDom = document.getElementById('feedback');
+        const resultDom = document.getElementById('result');
+        const championTitleDom = document.getElementById('champion-title');
+
+        // 初始化加载题目
+        loadQuestion();
+
+        // 加载当前题目
+        function loadQuestion() {
+            if (currentQ >= questions.length) {
+                showResult();
+                return;
+            }
+            const q = questions[currentQ];
+            questionDom.innerText = q.q;
+            optionsDom.innerHTML = '';
+            feedbackDom.innerText = '';
+            q.options.forEach((opt, index) => {
+                const btn = document.createElement('button');
+                btn.className = 'opt-btn';
+                btn.innerText = opt;
+                btn.onclick = () => checkAnswer(index);
+                optionsDom.appendChild(btn);
+            });
+        }
+
+        // 答题判断对错
+        function checkAnswer(chooseIndex) {
+            const q = questions[currentQ];
+            const isCorrect = chooseIndex === q.answer;
+            if (isCorrect) {
+                // ✅ 答对效果：加分+鲜花飘落+欢呼声+正确提示
+                if (isPlayer1Turn) score1 += 5;
+                else score2 += 5;
+                score1Dom.innerText = score1;
+                score2Dom.innerText = score2;
+                feedbackDom.innerText = `${isPlayer1Turn ? '队员一号' : '队员二号'} 回答正确 ✔️，太棒啦！`;
+                feedbackDom.style.color = '#81c784';
+                createFlowers(); // 生成鲜花
+                correctAudio.play(); // 播放欢呼音效
+            } else {
+                // ❌ 答错效果：沮丧表情+错误提示音+错误文字
+                feedbackDom.innerText = `${isPlayer1Turn ? '队员一号' : '队员二号'} 回答错误 ❌，继续加油！`;
+                feedbackDom.style.color = '#e53935';
+                createSadFace(); // 生成沮丧表情
+                wrongAudio.play(); // 播放答错音效
+            }
+
+            // 双人交替答题，自动切换队员，加载下一题
+            isPlayer1Turn = !isPlayer1Turn;
+            setTimeout(() => {
+                currentQ++;
+                loadQuestion();
+            }, 1800);
+        }
+
+        // 生成随机鲜花飘落效果（答对触发）
+        function createFlowers() {
+            const flowerIcons = ['🌸','💐','🌹','🌺','🌼','🌷'];
+            const count = 15;
+            for (let i = 0; i < count; i++) {
+                const flower = document.createElement('div');
+                flower.className = 'flower';
+                flower.innerText = flowerIcons[Math.floor(Math.random() * flowerIcons.length)];
+                flower.style.left = `${Math.random() * 100}vw`;
+                flower.style.animationDuration = `${2 + Math.random() * 3}s`;
+                document.body.appendChild(flower);
+                setTimeout(() => flower.remove(), 5000);
+            }
+        }
+
+        // 生成沮丧表情效果（答错触发）
+        function createSadFace() {
+            const sadIcons = ['😟','🙁','😔','😞','🥺'];
+            const sad = document.createElement('div');
+            sad.className = 'sad-face';
+            sad.innerText = sadIcons[Math.floor(Math.random() * sadIcons.length)];
+            sad.style.left = `${40 + Math.random() * 20}vw`;
+            sad.style.top = `${30 + Math.random() * 20}vh`;
+            document.body.appendChild(sad);
+            setTimeout(() => sad.remove(), 1500);
+        }
+
+        // 答题结束，展示冠军和奖牌
+        function showResult() {
+            resultDom.style.display = 'block';
+            feedbackDom.innerText = '';
+            questionDom.innerText = '答题结束！评选冠军啦！';
+            optionsDom.innerHTML = '';
+            if (score1 > score2) {
+                championTitleDom.innerText = `🎉 冠军是：队员一号 🎉 得分：${score1}分`;
+            } else if (score2 > score1) {
+                championTitleDom.innerText = `🎉 冠军是：队员二号 🎉 得分：${score2}分`;
+            } else {
+                championTitleDom.innerText = `🤝 两位队员并列冠军！🤝 得分相同`;
+            }
+        }
+
+        // 重新开始游戏
+        function restartGame() {
+            currentQ = 0;
+            score1 = 0;
+            score2 = 0;
+            isPlayer1Turn = true;
+            score1Dom.innerText = 0;
+            score2Dom.innerText = 0;
+            resultDom.style.display = 'none';
+            loadQuestion();
+        }
+    </script>
+</body>
+</html>
